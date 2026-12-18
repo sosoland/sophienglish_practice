@@ -4,7 +4,9 @@
 
 자세한 요구사항과 진행 상황은 [PRD.md](PRD.md)를 본다.
 
-**샘플 지문 수업 화면 바로 열기:** https://sosoland.github.io/sophienglish_practice/ (깃허브 Pages, main 브랜치 루트. 첫 화면 `index.html`이 `player/lesson-player.html`로 이동한다.)
+**샘플 지문 수업 화면 바로 열기**
+- 버셀: https://sophienglishpractice.vercel.app/ (main에 푸시하면 자동 배포)
+- 깃허브 Pages: https://sosoland.github.io/sophienglish_practice/ (main 브랜치 루트. 첫 화면 `index.html`이 `player/lesson-player.html`로 이동한다.)
 
 ## 버셀(Vercel) 배포
 
