@@ -4,3 +4,7 @@ Desktop.ini
 .DS_Store
 *.tmp
 .vscode/
+
+# 브라우저로 저장한 웹페이지 (프로젝트 파일 아님)
+*_files/
+
