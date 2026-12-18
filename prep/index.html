@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading with Sophie 수업 준비</title>
+<meta name="claude:search" content="고1 영어 독해 수업 준비 도구. 영어 지문을 붙여 넣으면 AI가 도입 질문, 핵심 어휘, 문장별 끊어 읽기·성분·직독직해, 글의 흐름과 주제문을 만들고 결과를 자동 점검한다. 전자칠판 수업 화면으로 미리 보고 수업용 HTML 파일이나 백업 JSON으로 저장할 수 있다. 어두운 판타지 RPG 분위기에 금빛 장식.">
+<!--
+  Reading with Sophie · 수업 준비 앱 (교무실 PC, Claude 아티팩트)
+  - 지문 붙여 넣기 → AI 분석(배경 질문·어휘·흐름 1번 + 구문은 문장 3개씩 나눠서 동시에)
+  - 결과 자동 점검·고치기: 끊어 읽기 이음, 어휘가 본문에 있는지, 흐름 범위, 주제문 번호
+  - 수업 화면 미리 보기 / 수업용 HTML 저장 / JSON 백업 저장·불러오기
+  - 수업 화면은 같은 아티팩트의 player.html(= player/lesson-player.html)에 자료 JSON만 바꿔 넣는다.
+-->
+<style>
+:root{--panel:#f6ecd6;--ink:#22180c;--mut:#6f5f45;--gold:#e8c46a;--gold3:#9a7428;--line:#d8c597;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#0d0a07 radial-gradient(ellipse at top,#2e2418,#0d0a07 65%) fixed;color:#f6e7c1;font:17px/1.6 "Malgun Gothic","맑은 고딕",system-ui,sans-serif;overflow-x:clip}
+header{border-bottom:2px solid var(--gold3);background:#0d0a07;padding:14px 24px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font:700 28px/1.1 Georgia,Batang,serif;color:var(--gold)}
+header span{color:#bfae8a;font-size:15px}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+.card{background:var(--panel);color:var(--ink);border:2px solid var(--gold3);border-radius:10px;padding:20px 24px;margin:0 0 22px;box-shadow:0 0 0 3px #2a2117,0 10px 30px rgba(0,0,0,.4)}
+.card h2{margin:0 0 12px;font:700 23px/1.25 Georgia,Batang,serif;color:#3b2408}
+.card h3{margin:22px 0 10px;font-size:19px;color:#3b2408;border-bottom:2px solid var(--line);padding-bottom:4px}
+label{font-weight:700;display:block;margin:0 0 6px}
+input[type=text],textarea{width:100%;font:16px/1.6 inherit;font-family:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:#fffaf0;color:var(--ink)}
+input[type=text]:focus,textarea:focus{outline:3px solid #e8c46a;border-color:var(--gold3)}
+textarea{min-height:230px;resize:vertical}
+button,.filebtn{font:700 16px/1 inherit;font-family:inherit;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--gold3);background:#2a2117;color:var(--gold);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button.main{background:linear-gradient(#f0d27f,#b8892e);color:#22180c;border-color:#6b4d14;font-size:19px;padding:0 28px;min-height:52px}
+button.sm{min-height:36px;font-size:14px;padding:0 12px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.filebtn:focus-within{outline:3px solid #fde047;outline-offset:2px}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:15px}
+.msg{margin:10px 0 0;font-weight:700}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
+.field{margin:0 0 14px}
+
+/* 진행 상황 */
+#steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+#steps li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;background:#fffaf0;border:1px solid var(--line);border-radius:6px}
+.pill{font-size:14px;font-weight:700;border-radius:99px;padding:2px 12px;white-space:nowrap;background:#e7dcc3;color:#5b4b32}
+.pill[data-s=run]{background:#fef3c7;color:#92400e}
+.pill[data-s=ok]{background:#dcfce7;color:#166534}
+.pill[data-s=bad]{background:#fee2e2;color:#991b1b}
+
+/* 결과 */
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.sum div{background:#2a2117;color:var(--gold);border-radius:8px;padding:10px 14px}
+.sum b{display:block;font:700 30px/1.1 Georgia,serif;color:#fff}
+.issues{margin:0;padding:12px 16px 12px 36px;background:#fff7ed;border:2px solid #fdba74;border-radius:8px}
+.issues li{margin:2px 0}
+.issues a{color:#9a3412;font-weight:700}
+.noissue{padding:12px 16px;background:#f0fdf4;border:2px solid #86efac;border-radius:8px;font-weight:700;color:var(--ok);margin:0}
+.flag{color:var(--warn);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#efe2c4}
+.sent{padding:12px 14px;margin:0 0 10px;background:#fffaf0;border:1px solid var(--line);border-radius:8px}
+.sent.chk{border:2px solid #fdba74;background:#fff7ed}
+.sent .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 6px}
+.chs{display:flex;flex-wrap:wrap;gap:6px 4px;margin:0 0 6px}
+.c{display:inline-flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:#fff}
+.c .t{font-weight:700}
+.c .t i{font-style:normal;font-size:12px;font-weight:800;color:#fff;border-radius:3px;padding:0 5px;margin-right:5px;vertical-align:2px}
+.c small{color:var(--mut);font-size:13px}
+.rS i{background:#1d4ed8}.rV i{background:#b91c1c}.rO i,.rC i{background:#15803d}.rM i{background:#6b7280}
+.sent p{margin:2px 0;font-size:15px}
+.blk{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.figrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 10px}
+.figbox{background:#fff;border:2px solid var(--line);border-radius:8px;padding:6px;aspect-ratio:16/9;display:grid;place-items:center}
+.figbox img{display:block;width:100%;height:100%;object-fit:contain}
+.figctl{display:grid;gap:8px}
+@media (max-width:700px){.figrow{grid-template-columns:minmax(0,1fr)}}
+.role{font-weight:800;color:var(--gold);background:#2a2117;border-radius:4px;padding:0 10px;justify-self:start;height:fit-content}
+
+/* 저장된 지문 목록 */
+#libList{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+#libList li{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;background:#fffaf0;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+#libList li.cur{border:2px solid var(--gold3);background:#fff3d6}
+#libList .lt{flex:1 1 240px;font-weight:700}
+#libList input{flex:1 1 240px}
+.pill.ap{background:#dcfce7;color:#166534}
+.state{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;font-weight:700}
+
+/* 고치기 */
+#detail input[type=text]{padding:6px 8px;font-size:15px}
+select{font:inherit;font-size:15px;min-height:36px;padding:0 6px;border:2px solid var(--line);border-radius:6px;background:#fffaf0;color:var(--ink)}
+.qrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px;margin:0 0 6px}
+.vc{border:1px solid var(--line);border-radius:8px;background:#fffaf0;padding:10px 12px;margin:0 0 10px}
+.vc.chk{border:2px solid #fdba74;background:#fff7ed}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.vgrid .w2{grid-column:1/-1}
+.fl label{font-size:13px;color:var(--mut);margin:0}
+.vhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+.toks{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:8px 0;font-size:18px;line-height:1.3}
+.gap{min-height:36px;min-width:24px;padding:0 4px;background:transparent;border:1px dashed #cdb98a;color:#cdb98a;font-size:18px;justify-content:center}
+.gap.on{background:#9a3412;color:#fff;border-color:#9a3412}
+.crow{display:grid;grid-template-columns:minmax(0,1.3fr) 6.5em minmax(0,1.5fr);gap:6px;align-items:center;margin:3px 0}
+.crow b{font-size:15px}
+.ed{border-top:2px dashed var(--line);margin-top:8px;padding-top:8px;display:grid;gap:6px}
+.brow{display:grid;grid-template-columns:7em 9em minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.tbox{display:grid;gap:8px;margin:10px 0 0;padding:10px 12px;background:#fffaf0;border:1px solid var(--line);border-radius:8px}
+.tbox.chk{border:2px solid #fdba74;background:#fff7ed}
+.radio{display:flex;gap:16px;flex-wrap:wrap;font-weight:700}
+.radio label{display:flex;gap:6px;align-items:center;margin:0}
+@media (max-width:700px){.qrow,.crow,.brow{grid-template-columns:minmax(0,1fr)}}
+
+/* 미리 보기 (1920×1080 화면을 줄여서) */
+#pvBox{position:relative;aspect-ratio:16/9;background:#000;border:2px solid var(--gold3);border-radius:6px;overflow:hidden;margin:12px 0 0;display:none}
+#pvBox.on{display:block}
+#pv{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
+@media (max-width:700px){.card{padding:16px}.blk{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Reading with Sophie</h1><span>수업 준비 · 지문을 넣으면 Sophie가 네 단계 수업 자료를 만들어요</span></header>
+<main>
+
+<section class="card" aria-labelledby="h0">
+  <h2 id="h0">📜 저장된 지문</h2>
+  <div class="row">
+    <button id="newP">+ 새 지문</button>
+    <button id="bkAll" disabled>🗂 전체 백업</button>
+    <label class="filebtn">📂 백업 불러오기<input type="file" id="load" accept=".json,application/json"></label>
+  </div>
+  <p class="mut">준비 자료는 Claude 계정에 자동으로 저장돼요. 수업에는 [수업용 HTML 저장]으로 만든 파일을 쓰세요.</p>
+  <p class="msg" id="libMsg">저장소를 여는 중이에요…</p>
+  <ul id="libList"></ul>
+</section>
+
+<section class="card" id="input" aria-labelledby="h1">
+  <h2 id="h1">1. 지문 넣기</h2>
+  <div class="field"><label for="title">제목 <span class="mut">(비워 두면 AI가 붙여요)</span></label>
+    <input type="text" id="title" placeholder="예: 공통영어 3과 본문 2"></div>
+  <div class="field"><label for="passage">영어 지문</label>
+    <textarea id="passage" placeholder="교과서 지문을 그대로 붙여 넣으세요. 문단 나눔은 신경 쓰지 않아도 돼요."></textarea>
+    <p class="mut" id="wc">단어 수: 0</p></div>
+  <div class="row">
+    <button class="main" id="go" disabled>⚔ AI 분석 시작</button>
+    <button id="retry" hidden>실패한 부분만 다시</button>
+  </div>
+  <p class="msg" id="goMsg">AI 연결을 확인하는 중이에요…</p>
+  <ul id="steps" aria-live="polite"></ul>
+</section>
+
+<section class="card" id="result" hidden aria-labelledby="h2">
+  <h2 id="h2">2. 검토하고 고치기</h2>
+  <div class="state" id="state"></div>
+  <div class="sum" id="sum"></div>
+  <div id="issues"></div>
+  <div id="detail"></div>
+</section>
+
+<section class="card" id="out" hidden aria-labelledby="h3">
+  <h2 id="h3">3. 미리 보기와 저장</h2>
+  <div class="row">
+    <button id="pvBtn">▶ 수업 화면으로 미리 보기</button>
+    <button id="pvFull" hidden>⛶ 크게 보기</button>
+    <button id="saveHtml" disabled>💾 수업용 HTML 저장</button>
+    <button id="saveJson" disabled>🗂 JSON 백업 저장</button>
+  </div>
+  <p class="mut">수업용 HTML을 저장하면 이 지문은 "승인됨"이 돼요. 파일은 다운로드 폴더에 저장되니 USB에 담아 전자칠판에서 더블클릭하세요. 저장한 뒤에 내용을 고치면 다시 "초안"이 되니, 수업용 HTML을 한 번 더 저장해 주세요.</p>
+  <p class="msg" id="outMsg"></p>
+  <div id="pvBox"><iframe id="pv" title="수업 화면 미리 보기"></iframe></div>
+</section>
+
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const list = a => Array.isArray(a) ? a : [];
+const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: (ms / 1000) + '초 안에 답이 오지 않았어요' }), ms))]);
+const errText = e => (e && (e.message || e.code)) || String(e);
+const ROLES = ['S', 'V', 'O', 'C', 'M'];
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+let sample = null, dls = null, tpl = null;
+let L = null;          /* 지금 만든 수업 자료 (수업 화면 JSON과 같은 형식) */
+let R = null;          /* 분석 중간 결과 */
+let busy = false;
+let svgHint = '', figUrl = null;
+let db = null, uid = null, lib = [], renaming = null, pendingDel = null;
+const openSyn = new Set();   /* 고치기 창을 연 문장 번호 */
+const newId = () => 'p_' + today().replace(/-/g, '') + '_' + Math.random().toString(36).slice(2, 6);
+
+/* ── 문장 나누기: 마침표 뒤 띄어쓰기 + 대문자/숫자/따옴표. Mr. Dr. e.g. U.S. 같은 약어와 이니셜은 넘어간다 ── */
+const ABBR = /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|No|Vol|Fig|Mt|Inc|Ltd|Co)|\be\.g|\bi\.e|\bU\.S|\bU\.K|\ba\.m|\bp\.m|\b[A-Z])\.$/;
+function splitSentences(text){
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  const out = []; let start = 0, m;
+  const re = /[.!?]+["'”’)\]]*(?= +["'“‘(\[]?[A-Z0-9])/g;
+  while ((m = re.exec(t))){
+    const end = m.index + m[0].length;
+    if (m[0][0] === '.' && ABBR.test(t.slice(start, m.index + 1))) continue;
+    out.push(t.slice(start, end).trim()); start = end;
+  }
+  if (t.slice(start).trim()) out.push(t.slice(start).trim());
+  return out;
+}
+
+/* ── 끊어 읽기 점검·고치기: 덩어리를 이으면 원문과 같아야 한다.
+   따옴표 모양·띄어쓰기만 다르면 원문 단어로 다시 맞춘다. 단어가 다르면 실패. ── */
+const letters = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+function fixChunks(sent, chunks){
+  const cs = list(chunks).map(c => ({
+    text: String(c && c.text || '').replace(/\s+/g, ' ').trim(),
+    role: ROLES.includes(String(c && c.role || '').trim().toUpperCase()[0]) ? String(c.role).trim().toUpperCase()[0] : 'M',
+    ko: String(c && c.ko || '').trim()
+  })).filter(c => c.text);
+  if (!cs.length) return null;
+  if (cs.map(c => c.text).join(' ') === sent) return cs;
+  const tok = sent.split(' ');
+  const counts = cs.map(c => c.text.split(' ').length);
+  if (counts.reduce((a, b) => a + b, 0) !== tok.length || letters(cs.map(c => c.text).join('')) !== letters(sent)) return null;
+  let i = 0;
+  cs.forEach((c, k) => { c.text = tok.slice(i, i + counts[k]).join(' '); i += counts[k]; });
+  return cs;
+}
+
+/* ── AI 요청 문구 ── */
+const SYS = '너는 한국 고등학교 1학년 영어 독해 수업 자료를 만드는 숙련된 영어 교사다. 설명은 한국 고교 영어 수업 용어(주어, 동사, 목적어, 보어, 관계대명사, 분사구문, to부정사 등)를 쓴다. 확신이 낮은 항목에는 "check": true 를 붙인다. 지정한 JSON 형식으로만 답한다.\n\n';
+const numbered = s => s.map((x, i) => '[' + i + '] ' + x).join('\n');
+const ovPrompt = s => SYS + '지문 (문장마다 [번호]):\n' + numbered(s) + `
+
+아래 형식의 JSON 하나로 답하라.
+{"title":"지문 내용을 나타내는 짧은 영어 제목(2~5단어)",
+ "questions":[{"en":"쉬운 영어 도입 질문","ko":"한글 해석"}],
+ "vocab":[{"word":"기본형","forms":["본문에 나온 철자 그대로"],"pos":"명|동|형|부|숙어","meaning":"이 글의 문맥상 뜻","synonyms":[],"antonyms":[],"derivatives":[{"word":"","pos":"","meaning":""}],"check":false}],
+ "flow":{"blocks":[{"sentenceRange":[시작번호,끝번호],"role":"도입","gist":"이 부분의 한글 요지 한 문장"}],
+   "markers":["본문에 그대로 나온 연결어"],
+   "topic":{"type":"inText","sentenceIndex":0,"newSentence":null,"summaryKo":"글 전체 주제 한 문장","reason":"판단 근거","check":false}}}
+규칙:
+- questions는 2개. 학생의 경험이나 배경지식을 끌어내는, 고1이 답할 수 있는 쉬운 영어 질문.
+- vocab은 고1에게 어렵거나 시험에 잘 나오는 단어·숙어 6~10개를 본문 순서대로. forms에는 본문에 실제로 나온 형태를 철자 그대로 적는다(예: 기본형 overwhelm, forms ["overwhelmed"]). 해당 없는 목록은 빈 배열. 예문은 쓰지 않는다.
+- blocks는 3~5개. [0]번부터 마지막 번호까지 빠짐없이, 겹치지 않게 순서대로 나눈다. role은 도입, 전개, 예시, 반론, 문제, 해결, 결론 같은 2~3글자 한국어.
+- markers는 However, Therefore, For example, In addition처럼 글의 흐름을 알려 주는 연결어 가운데 본문에 실제로 있는 것만.
+- topic: 주제문이 본문에 있으면 type "inText"와 그 문장 번호. 없으면 type "created", sentenceIndex null, newSentence에 주제를 담은 영어 문장 하나.`;
+const EXAMPLE = JSON.stringify({ sentences: [{ index: 0, chunks: [
+  { text: 'Researchers', role: 'S', ko: '연구자들은' }, { text: 'have found', role: 'V', ko: '발견했다' },
+  { text: 'that a small amount of stress', role: 'S', ko: '적은 양의 스트레스가' }, { text: 'can actually help', role: 'V', ko: '실제로 도울 수 있다는 것을' },
+  { text: 'people focus,', role: 'O', ko: '사람들이 집중하도록' }, { text: 'which', role: 'S', ko: '그리고 이것은' },
+  { text: 'explains', role: 'V', ko: '설명해 준다' }, { text: 'why some students perform better', role: 'O', ko: '왜 어떤 학생들이 더 잘하는지를' },
+  { text: 'under pressure.', role: 'M', ko: '압박 속에서' }],
+  note: 'that절은 found의 목적어 · help + 목적어 + 동사원형 · , which는 앞 내용 전체를 받음',
+  translation: '연구자들은 적은 양의 스트레스가 실제로 사람들의 집중을 도울 수 있다는 것을 발견했는데, 이것은 왜 어떤 학생들이 압박 속에서 더 잘하는지를 설명해 준다.', check: false }] });
+const synPrompt = (s, idx, again) => SYS + '전체 지문(맥락 참고용):\n' + s.join(' ') + '\n\n분석할 문장:\n' + idx.map(i => '[' + i + '] ' + s[i]).join('\n') + `
+
+각 문장을 끊어 읽기 덩어리(chunk)로 나누고 성분을 표시하라. 아래 형식의 JSON 하나로 답하라.
+{"sentences":[{"index":문장번호,"chunks":[{"text":"원문 그대로의 한 덩어리","role":"S","ko":"덩어리 직독직해"}],"note":"핵심 구문 설명","translation":"자연스러운 전체 해석","check":false}]}
+규칙:
+- chunks의 text를 순서대로 띄어쓰기 하나로 이으면 원문 문장과 글자 하나까지 같아야 한다. 쉼표·마침표·따옴표는 앞 덩어리에 붙인다. 단어를 바꾸거나 빼거나 더하지 않는다.
+- 덩어리는 학생이 끊어 읽는 의미 단위(보통 1~6단어).
+- role은 S(주어) V(동사) O(목적어) C(보어) M(수식어: 부사구, 전치사구, 접속사, 연결어, 꾸며 주는 절) 중 하나. 종속절 안의 주어·동사도 S·V로 표시할 수 있다.
+- ko는 영어 어순 그대로의 직독직해.
+- note는 고1이 알아야 할 핵심 구문 1~3개를 " · "로 이어서. 특별한 구문이 없으면 빈 문자열.
+예시:
+` + EXAMPLE + (again ? '\n주의: 지난번 답은 덩어리를 이은 결과가 원문과 달랐다. 원문 글자를 그대로 옮겨라.' : '');
+
+/* 배경지식 그림(6단계): 전자칠판에서 잘 보이는 단순한 SVG. 주제를 미리 알려 주지 않는다 */
+const svgPrompt = (s, hint) => `너는 고1 영어 수업의 도입(배경지식 활성화)용 그림을 그리는 디자이너다. 아래 지문의 소재에 대한 배경지식을 떠올리게 하는 그림을 SVG로 그려라.
+- 개념도, 비교도, 연표, 과정도, 간단한 장면 중 소재에 가장 알맞은 것 하나.
+- 글의 결론이나 주제를 그대로 드러내지 않는다(학생이 나중에 찾아야 한다). 소재와 상황을 보여 준다.
+- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">로 시작하고, 흰 배경 rect를 맨 먼저 그린다.
+- 교실 뒤에서도 보이게: 굵은 선(6 이상), 진한 색 3~4가지, 큰 도형. 사진 같은 표현, 그라데이션, 작은 장식은 쓰지 않는다.
+- 글자는 꼭 필요한 영어 핵심어만(10개 이하), font-size 44 이상, font-family="Arial, sans-serif". 글자끼리, 글자와 선이 겹치지 않게 한다.
+- script, image, foreignObject, 외부 링크, 웹 글꼴은 쓰지 않는다. 코드는 30KB 이하.
+- 설명 없이 SVG 코드 하나만 답하라.` + (hint ? '\n- 선생님 요청: ' + hint : '') + '\n\n지문:\n' + s.join(' ');
+/* 받은 SVG 정리: 스크립트·외부 그림·이벤트 속성 제거, 크기 지정. 그림으로 열리는지까지 확인 */
+function cleanSvg(text){
+  const m = String(text).match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) return null;
+  const doc = new DOMParser().parseFromString(m[0], 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (doc.querySelector('parsererror') || svg.nodeName.toLowerCase() !== 'svg') return null;
+  doc.querySelectorAll('script,foreignObject,image,iframe,style').forEach(e => e.remove());
+  doc.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => {
+    if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !a.value.startsWith('#'))) e.removeAttribute(a.name);
+  }));
+  if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 1600 900');
+  const vb = svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
+  if (!svg.getAttribute('width') || /%/.test(svg.getAttribute('width'))) svg.setAttribute('width', vb[2] || 1600);
+  if (!svg.getAttribute('height') || /%/.test(svg.getAttribute('height'))) svg.setAttribute('height', vb[3] || 900);
+  return new XMLSerializer().serializeToString(svg);
+}
+const canShow = svg => new Promise((res, rej) => {
+  const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), i = new Image();
+  i.onload = () => { URL.revokeObjectURL(u); res(); };
+  i.onerror = () => { URL.revokeObjectURL(u); rej({ message: '받은 코드가 그림으로 열리지 않아요' }); };
+  i.src = u;
+});
+async function runSvg(hint){
+  const r = await timeout(sample(svgPrompt(R.sents, hint), { modelTier: 'default' }), 240000);
+  const svg = cleanSvg(r && r.text || '');
+  if (!svg) throw { message: r && r.truncated ? '그림 코드가 중간에 잘렸어요' : '그림 코드를 찾지 못했어요' };
+  await canShow(svg);
+  R.svg = svg;
+}
+
+/* ── 진행 상황 ── */
+const PILL = { wait: '대기', run: '분석 중', ok: '완료', bad: '실패' };
+function drawSteps(){
+  $('steps').innerHTML = R.steps.map(s => '<li><span>' + esc(s.name) + (s.msg ? ' <span class="mut">· ' + esc(s.msg) + '</span>' : '') + '</span><span class="pill" data-s="' + s.st + '">' + PILL[s.st] + (s.st === 'run' ? ' ' + Math.round((Date.now() - s.t0) / 1000) + '초' : '') + '</span></li>').join('');
+}
+async function pool(fns, n){
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, fns.length) }, async () => { while (i < fns.length) await fns[i++](); }));
+}
+async function runStep(step){
+  step.st = 'run'; step.t0 = Date.now(); step.msg = ''; drawSteps();
+  try { await step.run(); step.st = 'ok'; step.msg = Math.round((Date.now() - step.t0) / 1000) + '초'; }
+  catch (e){
+    step.st = 'bad';
+    step.msg = e && e.code === 'rate_limited' ? '사용량 한도에 걸렸어요. 잠시 뒤 다시 눌러 주세요' : e && e.code === 'not_granted' ? 'AI 사용이 허락되지 않았어요' : errText(e);
+  }
+  drawSteps();
+}
+
+/* 배경 질문·어휘·흐름 */
+async function runOv(){
+  const v = await timeout(sample.json(ovPrompt(R.sents), { modelTier: 'default' }), 240000);
+  if (!v || typeof v !== 'object') throw { message: '답의 형식이 맞지 않아요' };
+  R.ov = v;
+}
+/* 구문: 문장 몇 개씩. 원문과 다르게 나눈 문장은 한 번 더 요청한다 */
+async function runSyn(idx, again){
+  const v = await timeout(sample.json(synPrompt(R.sents, idx, again), { modelTier: 'default' }), 240000);
+  const arr = list(v && v.sentences);
+  const failed = [];
+  idx.forEach((i, k) => {
+    const a = arr.find(x => x && +x.index === i) || arr[k];
+    const ch = a && fixChunks(R.sents[i], a.chunks);
+    if (ch) R.syn[i] = { text: R.sents[i], chunks: ch, note: String(a.note || ''), translation: String(a.translation || ''), check: !!a.check };
+    else failed.push(i);
+  });
+  if (failed.length && !again) return runSyn(failed, true);
+  failed.forEach(i => {
+    R.syn[i] = { text: R.sents[i], chunks: [{ text: R.sents[i], role: 'M', ko: '' }], note: '', translation: (arr.find(x => x && +x.index === i) || {}).translation || '', check: true, fail: true };
+  });
+}
+
+async function analyze(){
+  const raw = $('passage').value.trim();
+  const sents = splitSentences(raw);
+  if (sents.length < 2){ msg('goMsg', 'bad', '지문을 두 문장 이상 넣어 주세요.'); return; }
+  if (sents.length > 30){ msg('goMsg', 'bad', '문장이 ' + sents.length + '개예요. 한 번에 30문장까지만 분석할 수 있어요.'); return; }
+  await flush();
+  R = { id: newId(), sents, ov: null, syn: [], steps: [] };
+  openSyn.clear();
+  R.steps.push({ name: '배경 질문 · 어휘 · 흐름', run: runOv });
+  R.steps.push({ name: '배경지식 그림', run: () => runSvg('') });
+  for (let a = 0; a < sents.length; a += 3){
+    const idx = []; for (let i = a; i < Math.min(sents.length, a + 3); i++) idx.push(i);
+    R.steps.push({ name: '구문 ' + (idx[0] + 1) + (idx.length > 1 ? '~' + (idx[idx.length - 1] + 1) : '') + '번 문장', run: () => runSyn(idx) });
+  }
+  R.steps.forEach(s => { s.st = 'wait'; });
+  await runAll(R.steps);
+}
+async function runAll(steps){
+  busy = true; setButtons();
+  msg('goMsg', '', '문장 ' + R.sents.length + '개를 찾았어요. Sophie가 분석하고 있어요… (보통 1~2분, 창을 닫지 마세요)');
+  const tick = setInterval(drawSteps, 1000); drawSteps();
+  await pool(steps.map(s => () => runStep(s)), 3);
+  clearInterval(tick);
+  busy = false;
+  const bad = R.steps.filter(s => s.st === 'bad').length;
+  $('retry').hidden = !bad;
+  if (R.ov || R.syn.some(Boolean)){ L = assemble(); $('title').value = L.title; show(); persist(0); }
+  msg('goMsg', bad ? 'warn' : 'ok', bad ? bad + '개 부분이 실패했어요. [실패한 부분만 다시]를 눌러 주세요. 나머지 결과는 아래에 있어요.' : '분석이 끝났어요. 아래에서 검토하고 고쳐 주세요. 계정에 자동으로 저장돼요.');
+  setButtons(); save();
+}
+
+/* ── 결과 모으기 + 자동 고치기 ── */
+const inPassage = (f, passage) => !!f && new RegExp('(^|[^A-Za-z])' + reEsc(f) + '(?![A-Za-z])', 'i').test(passage);
+function buildVocab(ov, passage){
+  const found = f => { const m = f && passage.match(new RegExp('(?:^|[^A-Za-z])(' + reEsc(f) + ')(?![A-Za-z])', 'i')); return m ? m[1] : null; };
+  const seen = new Set();
+  return list(ov && ov.vocab).filter(v => v && v.word && !seen.has(String(v.word).toLowerCase()) && seen.add(String(v.word).toLowerCase())).map(v => {
+    let forms = list(v.forms).map(found).filter(Boolean);
+    if (!forms.length && found(v.word)) forms = [found(v.word)];
+    if (!forms.length){
+      const w = String(v.word).split(' ')[0];
+      const m = passage.match(new RegExp('\\b(' + reEsc(w.slice(0, Math.max(4, w.length - 2))) + '[a-z]*)\\b', 'i'));
+      if (m) forms = [m[1]];
+    }
+    return { word: String(v.word), forms: [...new Set(forms)], pos: String(v.pos || ''), meaning: String(v.meaning || ''),
+      synonyms: list(v.synonyms).map(String).filter(Boolean), antonyms: list(v.antonyms).map(String).filter(Boolean),
+      derivatives: list(v.derivatives).filter(d => d && d.word).map(d => ({ word: String(d.word), pos: String(d.pos || ''), meaning: String(d.meaning || '') })),
+      check: !!v.check || !forms.length };
+  });
+}
+/* 흐름: 덩어리 범위를 0번부터 끝까지 빈틈없이 맞춘다 */
+function normBlocks(src, n){
+  const raw = list(src).filter(b => b && Array.isArray(b.sentenceRange)).map(b => ({ role: String(b.role || ''), gist: String(b.gist || ''), a: +b.sentenceRange[0] || 0, b: +b.sentenceRange[1] || 0 }));
+  const out = []; let next = 0;
+  for (const b of raw){
+    if (next > n - 1) break;
+    const end = Math.max(next, Math.min(n - 1, b.b));
+    out.push({ sentenceRange: [next, end], role: b.role, gist: b.gist }); next = end + 1;
+  }
+  if (!out.length) out.push({ sentenceRange: [0, n - 1], role: '전체', gist: '' });
+  else out[out.length - 1].sentenceRange[1] = n - 1;
+  return out;
+}
+function buildFlow(ov, n, passage){
+  const F = (ov && ov.flow) || {};
+  const raw = list(F.blocks).filter(b => b && Array.isArray(b.sentenceRange)).slice().sort((x, y) => (+x.sentenceRange[0] || 0) - (+y.sentenceRange[0] || 0)).map(b => ({ ...b, role: String(b.role || '부분').slice(0, 6) }));
+  const T = F.topic || {};
+  const ti = T.sentenceIndex !== null && Number.isInteger(+T.sentenceIndex) ? +T.sentenceIndex : -1;
+  const topic = T.type === 'created' && T.newSentence
+    ? { type: 'created', sentenceIndex: null, newSentence: String(T.newSentence), summaryKo: String(T.summaryKo || ''), reason: String(T.reason || ''), check: !!T.check }
+    : { type: 'inText', sentenceIndex: ti >= 0 && ti < n ? ti : null, newSentence: null, summaryKo: String(T.summaryKo || ''), reason: String(T.reason || ''), check: !!T.check || !(ti >= 0 && ti < n) };
+  return { blocks: normBlocks(raw, n), markers: [...new Set(list(F.markers).map(String).filter(m => inPassage(m, passage)))], topic };
+}
+const buildQuestions = ov => list(ov && ov.questions).filter(q => q && q.en).slice(0, 3).map(q => ({ en: String(q.en), ko: String(q.ko || '') }));
+function assemble(){
+  const s = R.sents, ov = R.ov || {}, passage = s.join(' ');
+  return {
+    version: 1, id: R.id || newId(),
+    title: $('title').value.trim() || String(ov.title || '') || '새 지문',
+    status: 'draft', createdAt: today(), passage,
+    background: { svg: R.svg || '', questions: buildQuestions(ov) },
+    vocab: buildVocab(ov, passage),
+    sentences: s.map((t, i) => R.syn[i] || { text: t, chunks: [{ text: t, role: 'M', ko: '' }], note: '', translation: '', check: true, fail: true }),
+    flow: buildFlow(ov, s.length, passage)
+  };
+}
+
+/* ── 점검 목록 (자료만 보고 판단: 불러온 자료에도 그대로 쓴다) ── */
+function issues(d){
+  const out = [], p = d.passage || '';
+  if (!(d.background && d.background.svg)) out.push(['bg', '배경지식 그림이 없어요. [그림 다시 그리기]를 눌러 주세요. 없으면 수업 화면에는 질문만 나와요.']);
+  if (!list(d.background && d.background.questions).length) out.push(['bg', '도입 질문이 없어요.']);
+  if (!list(d.vocab).length) out.push(['vocab', '어휘가 없어요.']);
+  list(d.vocab).forEach((v, i) => {
+    const bad = list(v.forms).filter(f => !inPassage(f, p));
+    if (!v.word) out.push(['v' + i, (i + 1) + '번째 어휘: 단어가 비어 있어요.']);
+    else if (!list(v.forms).length) out.push(['v' + i, '"' + v.word + '": 본문 형태가 비어 있어서 수업 화면에서 밑줄이 안 생겨요.']);
+    else if (bad.length) out.push(['v' + i, '"' + v.word + '": 본문 형태 "' + bad.join(', ') + '"을(를) 본문에서 찾을 수 없어요.']);
+    else if (v.check) out.push(['v' + i, '"' + v.word + '": AI가 뜻을 확신하지 못했어요. 확인 후 [확인 완료]를 눌러 주세요.']);
+  });
+  list(d.sentences).forEach((s, i) => {
+    if (s.fail) out.push(['s' + i, (i + 1) + '번 문장: 끊어 읽기를 만들지 못했어요. [이 문장 다시]나 [✏ 고치기]를 써 주세요.']);
+    else if (s.check) out.push(['s' + i, (i + 1) + '번 문장: AI가 분석을 확신하지 못했어요. 확인 후 [확인 완료]를 눌러 주세요.']);
+  });
+  list(d.flow && d.flow.markers).filter(m => !inPassage(m, p)).forEach(m => out.push(['flow', '연결어 "' + m + '"이(가) 본문에 없어요.']));
+  const t = d.flow && d.flow.topic;
+  if (!t || (t.type === 'inText' && t.sentenceIndex === null) || (t.type === 'created' && !t.newSentence)) out.push(['flow', '주제문이 정해지지 않았어요.']);
+  else if (t.check) out.push(['flow', '주제문을 AI가 확신하지 못했어요. 확인 후 [확인 완료]를 눌러 주세요.']);
+  return out;
+}
+
+/* ── 결과 화면 ── */
+const okBtn = (k, on) => on ? '<button class="sm" data-act="ok" data-k="' + k + '">✔ 확인 완료</button>' : '';
+const txt = (k, v, ph, t) => '<input type="text" data-k="' + k + '"' + (t ? ' data-t="' + t + '"' : '') + ' value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+const fld = (label, inner, wide) => '<div class="fl' + (wide ? ' w2' : '') + '"><label>' + label + '</label>' + inner + '</div>';
+const derText = a => list(a).map(x => x.word + (x.pos ? ' (' + x.pos + ')' : '') + (x.meaning ? ' ' + x.meaning : '')).join('; ');
+let saveNote = '', saveCls = '';
+function refreshTop(){
+  const d = L, iss = issues(d), ap = d.status === 'approved';
+  $('state').innerHTML = '<span class="pill' + (ap ? ' ap' : '') + '">' + (ap ? '승인됨' : '초안') + '</span>'
+    + '<span class="msg ' + saveCls + '" style="margin:0">' + esc(saveNote) + '</span>';
+  $('sum').innerHTML = [['문장', d.sentences.length], ['핵심 어휘', d.vocab.length], ['흐름 덩어리', d.flow.blocks.length], ['확인할 곳', iss.length]]
+    .map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('');
+  $('issues').innerHTML = iss.length
+    ? '<ol class="issues">' + iss.map(([a, t]) => '<li><a href="#' + a + '">' + esc(t) + '</a></li>').join('') + '</ol>'
+    : '<p class="noissue">자동 점검에서 문제를 찾지 못했어요. 그래도 해석과 주제문은 한 번 읽어 봐 주세요.</p>';
+}
+function synHtml(s, i){
+  const head = '<div class="sent' + (s.check || s.fail ? ' chk' : '') + '" id="s' + i + '"><div class="hd"><b>' + (i + 1) + '번' + (s.fail ? ' <span class="flag">⚠ 끊어 읽기 실패</span>' : s.check ? ' <span class="flag">⚠ 확인 필요</span>' : '') + '</b>'
+    + '<span class="row" style="gap:6px">' + okBtn('sentences.' + i, s.check && !s.fail)
+    + '<button class="sm" data-act="edit" data-i="' + i + '">' + (openSyn.has(i) ? '완료' : '✏ 고치기') + '</button>'
+    + '<button class="sm" data-redo="' + i + '"' + (busy || !sample ? ' disabled' : '') + '>이 문장 다시</button></span></div>'
+    + '<div class="chs">' + s.chunks.map(c => '<span class="c r' + (ROLES.includes(c.role) ? c.role : 'M') + '"><span class="t"><i>' + esc(c.role) + '</i>' + esc(c.text) + '</span><small>' + esc(c.ko) + '</small></span>').join('') + '</div>';
+  if (!openSyn.has(i)) return head + (s.note ? '<p><b>구문</b> ' + esc(s.note) + '</p>' : '') + '<p><b>해석</b> ' + esc(s.translation) + '</p></div>';
+  /* 고치기: 단어 사이 / 를 눌러 끊는 곳을 바꾸고, 덩어리마다 성분과 직독직해를 고친다 */
+  const tok = s.text.split(' '), starts = new Set(); let k = 0;
+  s.chunks.forEach(c => { starts.add(k); k += c.text.split(' ').length; });
+  return head + '<div class="ed"><span class="mut">단어 사이의 / 를 눌러 끊는 곳을 넣거나 빼요</span><div class="toks">'
+    + tok.map((t, j) => (j ? '<button class="gap' + (starts.has(j) ? ' on' : '') + '" data-act="gap" data-i="' + i + '" data-j="' + j + '" aria-label="' + esc(t) + ' 앞에서 끊기">/</button>' : '') + '<span>' + esc(t) + '</span>').join('') + '</div>'
+    + s.chunks.map((c, j) => '<div class="crow"><b>' + esc(c.text) + '</b><select data-k="sentences.' + i + '.chunks.' + j + '.role" aria-label="성분">'
+      + ROLES.map(r => '<option value="' + r + '"' + (c.role === r ? ' selected' : '') + '>' + r + ' ' + ({ S: '주어', V: '동사', O: '목적어', C: '보어', M: '수식어' })[r] + '</option>').join('') + '</select>'
+      + txt('sentences.' + i + '.chunks.' + j + '.ko', c.ko, '직독직해') + '</div>').join('')
+    + fld('구문 포인트', txt('sentences.' + i + '.note', s.note, '예: that절은 found의 목적어'))
+    + fld('해석', txt('sentences.' + i + '.translation', s.translation)) + '</div></div>';
+}
+function show(){
+  const d = L;
+  $('result').hidden = false; $('out').hidden = false;
+  refreshTop();
+  const T = d.flow.topic || (d.flow.topic = { type: 'inText', sentenceIndex: null, newSentence: null, summaryKo: '', reason: '' });
+  if (T.type !== 'created' && !d.sentences[T.sentenceIndex]) T.sentenceIndex = null;
+  const n = d.sentences.length, dis = busy || !sample ? ' disabled' : '';
+  $('detail').innerHTML =
+    /* ⓪ 정찰 */
+    '<h3 id="bg">⓪ 정찰 · 배경 그림과 도입 질문</h3>' +
+    '<div class="figrow"><div class="figbox">' + (d.background.svg ? '<img id="figImg" alt="배경지식 그림">' : '<p class="mut">그림 없음</p>') + '</div>' +
+    '<div class="figctl"><label for="svgHint">그림 요청 <span class="mut">(선택)</span></label>' +
+    '<input type="text" id="svgHint" value="' + esc(svgHint) + '" placeholder="예: 두 나라를 비교하는 그림으로">' +
+    '<div class="row"><button class="sm" data-act="svg"' + dis + '>🎨 그림 다시 그리기</button>' +
+    (d.background.svg ? '<button class="sm" data-act="nosvg"' + (busy ? ' disabled' : '') + '>그림 빼기</button>' : '') + '</div>' +
+    '<p class="mut">수업 화면 정찰 단계 왼쪽에 들어가요. 그림 속 글자가 겹치거나 내용이 어색하면 다시 그려 보세요.</p></div></div>' +
+    '<div class="vhd"><b>도입 질문</b><span class="row" style="gap:6px"><button class="sm" data-act="addq">+ 질문 추가</button><button class="sm" data-act="aiq"' + dis + '>AI로 다시 만들기</button></span></div>' +
+    list(d.background.questions).map((q, j) => '<div class="qrow">' + txt('background.questions.' + j + '.en', q.en, '영어 질문') + txt('background.questions.' + j + '.ko', q.ko, '한글 해석') +
+      '<button class="sm" data-act="delq" data-j="' + j + '" aria-label="질문 삭제">✕</button></div>').join('') +
+    /* ① 어휘 */
+    '<h3 id="vocab">① 아이템 수집 · 어휘</h3>' +
+    '<div class="row" style="margin:0 0 10px"><button class="sm" data-act="addv">+ 단어 추가</button><button class="sm" data-act="aiv"' + dis + '>AI로 다시 만들기 (고친 내용은 사라져요)</button></div>' +
+    d.vocab.map((v, j) => '<div class="vc' + (v.check ? ' chk' : '') + '" id="v' + j + '"><div class="vhd"><b>' + (j + 1) + '. ' + esc(v.word || '새 단어') + (v.check ? ' <span class="flag">⚠</span>' : '') + '</b>' +
+      '<span class="row" style="gap:6px">' + okBtn('vocab.' + j, v.check && list(v.forms).length) + '<button class="sm" data-act="delv" data-j="' + j + '">삭제</button></span></div><div class="vgrid">' +
+      fld('단어 (기본형)', txt('vocab.' + j + '.word', v.word)) +
+      fld('본문 형태 (쉼표로)', txt('vocab.' + j + '.forms', list(v.forms).join(', '), '본문에 나온 철자 그대로', 'list')) +
+      fld('품사', txt('vocab.' + j + '.pos', v.pos, '명, 동, 형, 부, 숙어')) +
+      fld('뜻', txt('vocab.' + j + '.meaning', v.meaning), true) +
+      fld('유의어 (쉼표로)', txt('vocab.' + j + '.synonyms', list(v.synonyms).join(', '), '', 'list')) +
+      fld('반의어 (쉼표로)', txt('vocab.' + j + '.antonyms', list(v.antonyms).join(', '), '', 'list')) +
+      fld('파생어 (; 로 나눔)', txt('vocab.' + j + '.derivatives', derText(v.derivatives), '예: reluctance (명) 꺼림; reluctantly (부) 마지못해', 'der'), true) +
+      '</div></div>').join('') +
+    /* ② 구문 */
+    '<h3>② 던전 공략 · 구문</h3>' + d.sentences.map(synHtml).join('') +
+    /* ③ 흐름 */
+    '<h3 id="flow">③ 보스전 · 흐름과 주제</h3>' +
+    '<div class="row" style="margin:0 0 6px"><button class="sm" data-act="aif"' + dis + '>흐름·주제 AI로 다시 만들기 (고친 내용은 사라져요)</button></div>' +
+    d.flow.blocks.map((b, j) => {
+      const [a, e] = b.sentenceRange, last = j === d.flow.blocks.length - 1;
+      const rng = x => (x > a ? (a + 1) + '~' + (x + 1) : (a + 1)) + '번 문장';
+      return '<div class="brow">' + txt('flow.blocks.' + j + '.role', b.role, '도입') +
+        (last ? '<span class="mut">' + rng(n - 1) + '</span>'
+          : '<select data-act="bend" data-j="' + j + '" aria-label="끝 문장">' + Array.from({ length: n - 1 - a }, (_, x) => a + x).map(x => '<option value="' + x + '"' + (x === e ? ' selected' : '') + '>' + rng(x) + '</option>').join('') + '</select>') +
+        txt('flow.blocks.' + j + '.gist', b.gist, '이 부분의 한글 요지') +
+        '<span class="row" style="gap:4px">' + (e > a ? '<button class="sm" data-act="bsplit" data-j="' + j + '">나누기</button>' : '') +
+        (j ? '<button class="sm" data-act="bmerge" data-j="' + j + '">앞과 합치기</button>' : '') + '</span></div>';
+    }).join('') +
+    '<div class="fl" style="margin:10px 0 0"><label>연결어 (쉼표로, 본문에 나온 그대로)</label>' + txt('flow.markers', d.flow.markers.join(', '), 'However, Therefore', 'list') + '</div>' +
+    '<div class="tbox' + (T.check ? ' chk' : '') + '"><div class="vhd"><b>주제문' + (T.check ? ' <span class="flag">⚠</span>' : '') + '</b>' + okBtn('flow.topic', T.check) + '</div>' +
+    '<div class="radio"><label><input type="radio" name="ttype" data-act="ttype" value="inText"' + (T.type !== 'created' ? ' checked' : '') + '> 본문 문장</label>' +
+    '<label><input type="radio" name="ttype" data-act="ttype" value="created"' + (T.type === 'created' ? ' checked' : '') + '> ✍️ 새로 만든 문장</label></div>' +
+    (T.type === 'created' ? txt('flow.topic.newSentence', T.newSentence || '', '주제를 담은 영어 문장')
+      : '<select data-k="flow.topic.sentenceIndex" data-t="int" aria-label="주제문"><option value=""' + (T.sentenceIndex === null ? ' selected' : '') + '>고르세요</option>' +
+        d.sentences.map((s, j) => '<option value="' + j + '"' + (j === T.sentenceIndex ? ' selected' : '') + '>' + (j + 1) + '번: ' + esc(s.text.length > 90 ? s.text.slice(0, 90) + '…' : s.text) + '</option>').join('') + '</select>') +
+    fld('주제 (한글 한 문장)', txt('flow.topic.summaryKo', T.summaryKo || '')) +
+    (T.reason ? '<p class="mut" style="margin:0">AI 판단 근거: ' + esc(T.reason) + '</p>' : '') + '</div>';
+  if (figUrl){ URL.revokeObjectURL(figUrl); figUrl = null; }
+  if (d.background.svg){ figUrl = URL.createObjectURL(new Blob([d.background.svg], { type: 'image/svg+xml' })); $('figImg').src = figUrl; }
+  setButtons(); drawLib();
+  if ($('pvBox').classList.contains('on')) preview();
+}
+
+/* ── 고치기 ── */
+function parseDer(raw){
+  return raw.split(/\s*;\s*/).map(p => p.trim()).filter(Boolean).map(p => {
+    const m = p.match(/^(.+?)\s*\(([^)]*)\)\s*(.*)$/);
+    if (m) return { word: m[1].trim(), pos: m[2].trim(), meaning: m[3].trim() };
+    const m2 = p.match(/^([A-Za-z'\-]+)\s+(.+)$/);
+    return m2 ? { word: m2[1], pos: '', meaning: m2[2].trim() } : { word: p, pos: '', meaning: '' };
+  });
+}
+/* 고친 곳의 "확인 필요" 표시는 지운다 (선생님이 봤으므로) */
+function clearCheck(ks){
+  if (ks[0] === 'vocab' && L.vocab[+ks[1]]) L.vocab[+ks[1]].check = false;
+  if (ks[0] === 'sentences' && L.sentences[+ks[1]]){ L.sentences[+ks[1]].check = false; L.sentences[+ks[1]].fail = false; }
+  if (ks[0] === 'flow' && ks[1] === 'topic') L.flow.topic.check = false;
+}
+function setPath(path, raw, t){
+  const ks = path.split('.'); let o = L;
+  for (let i = 0; i < ks.length - 1; i++){ o = o[ks[i]]; if (!o) return; }
+  o[ks[ks.length - 1]] = t === 'list' ? raw.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean)
+    : t === 'der' ? parseDer(raw) : t === 'int' ? (raw === '' ? null : +raw) : raw;
+  clearCheck(ks);
+}
+/* 내용이 바뀌면: 승인됨 → 초안, 점검 목록 갱신, 계정에 자동 저장 */
+function touched(){
+  if (L.status === 'approved') L.status = 'draft';
+  refreshTop(); persist(); save();
+}
+function toggleGap(i, j){
+  const s = L.sentences[i], tok = s.text.split(' ');
+  const old = new Map(); let k = 0;
+  s.chunks.forEach(c => { old.set(k, c); k += c.text.split(' ').length; });
+  const starts = [...old.keys()];
+  const set = new Set(starts); set.has(j) ? set.delete(j) : set.add(j);
+  const st = [...set].sort((a, b) => a - b);
+  s.chunks = st.map((a, x) => {
+    const b = x + 1 < st.length ? st[x + 1] : tok.length, o = old.get(a);
+    return { text: tok.slice(a, b).join(' '), role: o ? o.role : 'M', ko: o && (o.text.split(' ').length === b - a) ? o.ko : (o ? o.ko : '') };
+  });
+  s.check = false; s.fail = false;
+}
+function act(a, el){
+  const j = +el.dataset.j, d = L;
+  switch (a){
+    case 'svg': return redrawSvg();
+    case 'nosvg': d.background.svg = ''; msg('goMsg', '', '그림을 뺐어요. 수업 화면에는 도입 질문만 나와요.'); break;
+    case 'addq': d.background.questions.push({ en: '', ko: '' }); break;
+    case 'delq': d.background.questions.splice(j, 1); break;
+    case 'addv': d.vocab.push({ word: '', forms: [], pos: '', meaning: '', synonyms: [], antonyms: [], derivatives: [], check: false }); break;
+    case 'delv': d.vocab.splice(j, 1); break;
+    case 'ok': clearCheck(el.dataset.k.split('.')); break;
+    case 'edit': { const i = +el.dataset.i; openSyn.has(i) ? openSyn.delete(i) : openSyn.add(i); show(); $('s' + i)?.scrollIntoView({ block: 'nearest' }); return; }
+    case 'gap': toggleGap(+el.dataset.i, j); break;
+    case 'bsplit': { const b = d.flow.blocks[j], [x, y] = b.sentenceRange, m = Math.floor((x + y) / 2);
+      d.flow.blocks.splice(j, 1, { sentenceRange: [x, m], role: b.role, gist: b.gist }, { sentenceRange: [m + 1, y], role: '', gist: '' }); break; }
+    case 'bmerge': { const b = d.flow.blocks[j], p = d.flow.blocks[j - 1];
+      p.sentenceRange[1] = b.sentenceRange[1]; p.gist = [p.gist, b.gist].filter(Boolean).join(' '); d.flow.blocks.splice(j, 1); break; }
+    case 'aiq': return aiPart('도입 질문 다시 만들기', () => { L.background.questions = buildQuestions(R.ov); }, 'bg');
+    case 'aiv': return aiPart('어휘 다시 만들기', () => { L.vocab = buildVocab(R.ov, L.passage); }, 'vocab');
+    case 'aif': return aiPart('흐름·주제 다시 만들기', () => { L.flow = buildFlow(R.ov, L.sentences.length, L.passage); }, 'flow');
+    default: return;
+  }
+  touched(); show();
+}
+
+/* AI로 일부만 다시 (그림 / 한 문장 / 질문·어휘·흐름) */
+function ensureR(){
+  if (!R || R.id !== L.id || R.sents.length !== L.sentences.length) R = { id: L.id, sents: L.sentences.map(s => s.text), ov: null, syn: L.sentences.slice(), steps: [] };
+}
+async function single(name, run, after, anchor){
+  ensureR();
+  const step = { name, st: 'wait', run };
+  R.steps = [step];
+  busy = true; setButtons(); show();
+  const tick = setInterval(drawSteps, 1000);
+  await runStep(step); clearInterval(tick);
+  busy = false;
+  if (step.st === 'ok'){ after(); touched(); msg('goMsg', 'ok', name + ' 완료.'); }
+  else msg('goMsg', 'bad', name + ' 실패: ' + step.msg);
+  show();
+  $(anchor)?.scrollIntoView({ block: 'start' });
+}
+const redrawSvg = () => single('배경지식 그림 다시 그리기', () => runSvg(svgHint.trim()), () => { L.background.svg = R.svg; }, 'bg');
+const redo = i => single((i + 1) + '번 문장 다시 분석', () => runSyn([i]), () => { L.sentences[i] = R.syn[i]; openSyn.delete(i); }, 's' + i);
+const aiPart = (name, after, anchor) => single(name, runOv, after, anchor);
+
+/* ── 계정 저장소: data/users/<내 id>/<지문 id> 문서 하나에 지문 하나 ── */
+const col = () => 'data/users/' + uid;
+const when = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+let pTimer = null, chain = Promise.resolve();
+function setSave(t, cls){ saveNote = t; saveCls = cls || ''; if (L && !$('result').hidden) refreshTop(); }
+function persist(ms = 1500){
+  clearTimeout(pTimer);
+  if (!L) return;
+  if (!db){ setSave('계정 저장소를 쓸 수 없어요. [JSON 백업 저장]으로 보관해 주세요.', 'warn'); return; }
+  setSave('저장 대기…');
+  pTimer = setTimeout(writeNow, ms);
+}
+function writeNow(){
+  pTimer = null;
+  if (!db || !L) return chain;
+  const d = JSON.parse(JSON.stringify(L)); d.savedAt = Date.now();
+  chain = chain.then(async () => {
+    setSave('저장 중…');
+    try {
+      await timeout(db.doc(col() + '/' + d.id).set(d), 15000);
+      if (L && L.id === d.id) L.savedAt = d.savedAt;
+      setSave('계정에 저장됨 ' + when(d.savedAt), 'ok');
+      const m = { id: d.id, title: d.title, status: d.status, savedAt: d.savedAt };
+      const k = lib.findIndex(x => x.id === d.id); k < 0 ? lib.unshift(m) : (lib[k] = m);
+      lib.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)); drawLib();
+    } catch (e){ setSave('저장 실패: ' + errText(e) + ' — [JSON 백업 저장]으로 보관해 주세요.', 'bad'); }
+  });
+  return chain;
+}
+const flush = () => pTimer ? (clearTimeout(pTimer), writeNow()) : chain;
+async function getDoc(id){
+  const s = await timeout(db.doc(col() + '/' + id).get(), 10000);
+  if (!s.exists) throw { message: '저장된 자료를 찾지 못했어요' };
+  return JSON.parse(JSON.stringify(s.data()));
+}
+async function loadLib(){
+  if (!db) return;
+  try {
+    const snap = await timeout(db.collection(col()).get(), 10000);
+    lib = snap.docs.map(x => x.data()).filter(x => x && x.id && Array.isArray(x.sentences))
+      .map(x => ({ id: x.id, title: x.title, status: x.status, savedAt: x.savedAt })).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    msg('libMsg', '', lib.length ? '' : '');
+    $('bkAll').disabled = !lib.length;
+    drawLib();
+  } catch (e){ msg('libMsg', 'bad', '저장된 지문을 읽지 못했어요: ' + errText(e) + '. [백업 불러오기]로 열 수 있어요.'); }
+}
+function drawLib(){
+  if (!db) return;
+  $('bkAll').disabled = !lib.length;
+  $('libList').innerHTML = lib.length ? lib.map(m => {
+    const id = esc(m.id), ap = m.status === 'approved';
+    if (renaming === m.id) return '<li class="' + (L && L.id === m.id ? 'cur' : '') + '"><input type="text" id="rnIn" value="' + esc(m.title) + '" aria-label="새 이름">'
+      + '<button class="sm" data-lib="rnok" data-id="' + id + '">확인</button><button class="sm" data-lib="rnno">취소</button></li>';
+    return '<li class="' + (L && L.id === m.id ? 'cur' : '') + '"><span class="lt">' + esc(m.title) + (L && L.id === m.id ? ' <span class="mut">· 지금 여는 중</span>' : '') + '</span>'
+      + '<span class="mut">' + when(m.savedAt) + '</span><span class="pill' + (ap ? ' ap' : '') + '">' + (ap ? '승인됨' : '초안') + '</span>'
+      + '<button class="sm" data-lib="open" data-id="' + id + '">열기</button><button class="sm" data-lib="dup" data-id="' + id + '">복제</button>'
+      + '<button class="sm" data-lib="rn" data-id="' + id + '">이름 바꾸기</button>'
+      + '<button class="sm" data-lib="del" data-id="' + id + '">' + (pendingDel === m.id ? '정말 삭제할까요?' : '삭제') + '</button></li>';
+  }).join('') : '<li class="mut">아직 저장된 지문이 없어요. 지문을 분석하면 자동으로 여기에 저장돼요.</li>';
+}
+function openLesson(d){
+  L = d; R = null; openSyn.clear(); svgHint = '';
+  $('title').value = d.title || ''; $('passage').value = d.passage || ''; wc();
+  $('pvBox').classList.remove('on'); $('pvFull').hidden = true;
+  saveNote = d.savedAt ? '계정에 저장됨 ' + when(d.savedAt) : ''; saveCls = d.savedAt ? 'ok' : '';
+  show(); save();
+  $('result').scrollIntoView({ block: 'start' });
+}
+async function libAct(a, id){
+  if (busy) return;
+  try {
+    if (a === 'open'){ await flush(); openLesson(await getDoc(id)); msg('libMsg', 'ok', '"' + L.title + '"을(를) 열었어요.'); return; }
+    if (a === 'dup'){
+      const d = await getDoc(id); d.id = newId(); d.title = d.title + ' (복사본)'; d.status = 'draft'; d.savedAt = Date.now();
+      await timeout(db.doc(col() + '/' + d.id).set(d), 15000);
+      await loadLib(); msg('libMsg', 'ok', '"' + d.title + '"을(를) 만들었어요.'); return;
+    }
+    if (a === 'rn'){ renaming = id; drawLib(); $('rnIn')?.focus(); return; }
+    if (a === 'rnno'){ renaming = null; drawLib(); return; }
+    if (a === 'rnok'){
+      const t = $('rnIn').value.trim(); renaming = null;
+      if (!t){ drawLib(); return; }
+      if (L && L.id === id){ L.title = t; $('title').value = t; touched(); await flush(); }
+      else { const d = await getDoc(id); d.title = t; await timeout(db.doc(col() + '/' + id).set(d), 15000); }
+      await loadLib(); msg('libMsg', 'ok', '이름을 "' + t + '"(으)로 바꿨어요.'); return;
+    }
+    if (a === 'del'){
+      if (pendingDel !== id){ pendingDel = id; drawLib(); setTimeout(() => { if (pendingDel === id){ pendingDel = null; drawLib(); } }, 4000); return; }
+      pendingDel = null;
+      const t = (lib.find(x => x.id === id) || {}).title || '';
+      await timeout(db.doc(col() + '/' + id).delete(), 15000);
+      if (L && L.id === id){ clearTimeout(pTimer); pTimer = null; L = null; $('result').hidden = true; $('out').hidden = true; }
+      await loadLib(); msg('libMsg', 'ok', '"' + t + '"을(를) 삭제했어요.');
+    }
+  } catch (e){ renaming = null; drawLib(); msg('libMsg', 'bad', '실패: ' + errText(e)); }
+}
+
+/* ── 수업 화면 만들기: player.html의 자료 JSON만 바꾼다 ── */
+async function lessonHtml(){
+  if (!tpl){
+    const r = await fetch('player.html');
+    if (!r.ok) throw { message: '수업 화면 틀(player.html)을 읽지 못했어요 (' + r.status + ')' };
+    tpl = await r.text();
+  }
+  const open = '<script type="application/json" id="lesson">';
+  const a = tpl.indexOf(open), b = tpl.indexOf('</' + 'script>', a);
+  if (a < 0 || b < 0) throw { message: '수업 화면 틀의 자료 자리를 찾지 못했어요' };
+  const d = JSON.parse(JSON.stringify(L));
+  d.sentences.forEach(s => { delete s.fail; delete s.check; });
+  d.vocab = d.vocab.filter(v => v.word);
+  d.background.questions = d.background.questions.filter(q => q.en);
+  d.flow.markers = d.flow.markers.filter(m => inPassage(m, d.passage));
+  d.status = 'approved';
+  return tpl.slice(0, a + open.length).replace('<title>Reading with Sophie</title>', () => '<title>' + esc(d.title) + ' · Reading with Sophie</title>')
+    + '\n' + JSON.stringify(d).replace(/</g, '\\u003c') + '\n' + tpl.slice(b);
+}
+async function preview(){
+  try {
+    $('pv').srcdoc = await lessonHtml();
+    $('pvBox').classList.add('on'); $('pvFull').hidden = false; fit();
+    msg('outMsg', '', '미리 보기에서 [퀘스트 시작]을 눌러 네 단계를 넘겨 보세요.');
+  } catch (e){ msg('outMsg', 'bad', '미리 보기 실패: ' + errText(e) + '. [수업용 HTML 저장]으로 저장해서 열어 볼 수 있어요.'); }
+}
+function fit(){ const w = $('pvBox').clientWidth, h = $('pvBox').clientHeight; $('pv').style.transform = 'scale(' + Math.min(w / 1920, h / 1080) + ')'; }
+const pvObs = new ResizeObserver(fit); pvObs.observe($('pvBox'));
+const fname = (t, ext) => (t || '수업').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 40) + ext;
+async function saveFile(kind){
+  if (!dls){ msg('outMsg', 'bad', '이 화면에서는 파일 저장을 쓸 수 없어요.'); return; }
+  try {
+    const data = kind === 'html' ? await lessonHtml() : JSON.stringify(L, null, 2);
+    const filename = fname(L.title, kind === 'html' ? '.html' : '.json');
+    await dls.save({ filename, data });
+    if (kind === 'html' && L.status !== 'approved'){ L.status = 'approved'; L.approvedAt = Date.now(); refreshTop(); persist(0); save(); }
+    msg('outMsg', 'ok', '"' + filename + '"을(를) 저장했어요 (' + Math.round(new Blob([data]).size / 1024) + 'KB). 다운로드 폴더를 확인해 주세요.' + (kind === 'html' ? ' 이 지문은 "승인됨"이 됐어요. USB에 담아 전자칠판에서 더블클릭하면 돼요.' : ''));
+  } catch (e){ msg('outMsg', e && e.code === 'declined' ? 'warn' : 'bad', e && e.code === 'declined' ? '저장을 취소했어요.' : '저장 실패: ' + errText(e)); }
+}
+async function backupAll(){
+  if (!dls || !db) return;
+  try {
+    await flush();
+    const snap = await timeout(db.collection(col()).get(), 15000);
+    const all = snap.docs.map(x => x.data()).filter(x => x && x.id && Array.isArray(x.sentences));
+    await dls.save({ filename: 'Sophie_전체백업_' + today() + '.json', data: JSON.stringify(all, null, 2) });
+    msg('libMsg', 'ok', '지문 ' + all.length + '개를 "Sophie_전체백업_' + today() + '.json"으로 저장했어요.');
+  } catch (e){ msg('libMsg', e && e.code === 'declined' ? 'warn' : 'bad', e && e.code === 'declined' ? '저장을 취소했어요.' : '전체 백업 실패: ' + errText(e)); }
+}
+
+/* ── 공통 ── */
+function msg(id, cls, t){ const p = $(id); p.className = 'msg ' + (cls || ''); p.textContent = t; }
+function setButtons(){
+  $('go').disabled = busy || !sample;
+  $('retry').disabled = busy;
+  $('saveHtml').disabled = !L || !dls || busy;
+  $('saveJson').disabled = !L || !dls || busy;
+  $('pvBtn').disabled = !L || busy;
+  document.querySelectorAll('[data-redo],[data-act=svg],[data-act=aiq],[data-act=aiv],[data-act=aif]').forEach(b => { b.disabled = busy || !sample; });
+}
+const wc = () => { const n = $('passage').value.trim().split(/\s+/).filter(Boolean).length; $('wc').textContent = '단어 수: ' + n + (n && (n < 80 || n > 400) ? ' (권장 80~400 단어 밖)' : ''); };
+/* 새 버전이 올라와 페이지가 다시 열려도 입력과 결과를 되살린다 */
+const save = () => window.claude?.hot?.snapshot?.(() => ({ title: $('title').value, passage: $('passage').value, L }));
+
+$('passage').addEventListener('input', () => { wc(); save(); });
+$('title').addEventListener('input', () => { if (L){ L.title = $('title').value.trim() || L.title; touched(); } else save(); });
+$('go').addEventListener('click', () => { if (!busy) analyze(); });
+$('retry').addEventListener('click', () => { if (!busy && R) runAll(R.steps.filter(s => s.st === 'bad')); });
+$('detail').addEventListener('click', e => {
+  if (busy) return;
+  const b = e.target.closest('[data-redo]'); if (b) return redo(+b.dataset.redo);
+  const a = e.target.closest('button[data-act]'); if (a) act(a.dataset.act, a);
+});
+$('detail').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'svgHint'){ svgHint = t.value; return; }
+  if (t.matches('input[type=text][data-k]')){ setPath(t.dataset.k, t.value, t.dataset.t); touched(); }
+});
+$('detail').addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('select[data-k]')) setPath(t.dataset.k, t.value, t.dataset.t);
+  else if (t.dataset.act === 'bend'){ L.flow.blocks[+t.dataset.j].sentenceRange[1] = +t.value; L.flow.blocks = normBlocks(L.flow.blocks, L.sentences.length); }
+  else if (t.dataset.act === 'ttype'){ L.flow.topic.type = t.value; L.flow.topic.check = false; if (t.value === 'inText' && L.flow.topic.sentenceIndex === undefined) L.flow.topic.sentenceIndex = null; }
+  else return;
+  touched(); show();
+});
+$('libList').addEventListener('click', e => { const b = e.target.closest('[data-lib]'); if (b) libAct(b.dataset.lib, b.dataset.id); });
+$('libList').addEventListener('keydown', e => { if (e.target.id === 'rnIn' && e.key === 'Enter') libAct('rnok', renaming); if (e.target.id === 'rnIn' && e.key === 'Escape') libAct('rnno'); });
+$('newP').addEventListener('click', async () => {
+  if (busy) return;
+  await flush();
+  L = null; R = null; openSyn.clear(); svgHint = '';
+  $('title').value = ''; $('passage').value = ''; wc(); $('steps').innerHTML = ''; $('retry').hidden = true;
+  $('result').hidden = true; $('out').hidden = true; $('pvBox').classList.remove('on');
+  msg('goMsg', '', '새 지문을 붙여 넣고 [AI 분석 시작]을 눌러 주세요.'); drawLib(); save(); setButtons();
+  $('input').scrollIntoView({ block: 'start' }); $('passage').focus();
+});
+$('bkAll').addEventListener('click', backupAll);
+$('pvBtn').addEventListener('click', preview);
+$('pvFull').addEventListener('click', () => { $('pvBox').requestFullscreen?.().catch(() => msg('outMsg', 'warn', '크게 보기가 막혀 있어요.')); });
+$('saveHtml').addEventListener('click', () => saveFile('html'));
+$('saveJson').addEventListener('click', () => saveFile('json'));
+$('load').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return;
+  const ok = d => d && typeof d === 'object' && Array.isArray(d.sentences) && d.flow && d.passage;
+  try {
+    const v = JSON.parse(await f.text());
+    if (Array.isArray(v)){
+      const good = v.filter(ok);
+      if (!good.length) throw { message: '수업 자료가 들어 있지 않아요' };
+      if (!db) throw { message: '계정 저장소를 쓸 수 없어서 여러 개를 한꺼번에 불러올 수 없어요' };
+      for (const d of good){ if (!d.id) d.id = newId(); await timeout(db.doc(col() + '/' + d.id).set(d), 15000); }
+      await loadLib(); msg('libMsg', 'ok', '지문 ' + good.length + '개를 불러와 목록에 넣었어요.');
+      return;
+    }
+    if (!ok(v)) throw { message: '수업 자료 형식이 아니에요' };
+    await flush();
+    if (!v.id) v.id = newId();
+    openLesson(v); persist(0);
+    msg('libMsg', 'ok', '"' + (v.title || f.name) + '" 백업을 불러왔어요.' + (db ? ' 계정에도 저장해요.' : ''));
+  } catch (err){ msg('libMsg', 'bad', '불러오지 못했어요: ' + errText(err)); }
+});
+
+function start(d){
+  if (d && typeof d === 'object'){
+    if (d.title) $('title').value = d.title;
+    if (d.passage) $('passage').value = d.passage;
+    if (d.L){ L = d.L; show(); }
+  }
+  wc(); setButtons();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+use('sample').then(s => {
+  sample = s;
+  if (!s) msg('goMsg', 'bad', '이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인한 상태로 열어 주세요. 백업 불러오기는 쓸 수 있어요.');
+  else msg('goMsg', '', '지문을 붙여 넣고 [AI 분석 시작]을 눌러 주세요. 처음 한 번은 AI 사용 허락 창이 떠요.');
+  setButtons(); if (L) show();
+});
+use('downloads').then(d => { dls = d; setButtons(); });
+Promise.all([use('db'), use('user')]).then(async ([d, u]) => {
+  if (!d || !u){ msg('libMsg', 'warn', '계정 저장소를 쓸 수 없어요. [JSON 백업 저장]과 [백업 불러오기]로 보관해 주세요.'); return; }
+  try { uid = await timeout(u.id(), 10000); } catch (e){ msg('libMsg', 'bad', '사용자 정보를 받지 못했어요: ' + errText(e)); return; }
+  db = d; msg('libMsg', '', '');
+  await loadLib();
+  if (L && !L.savedAt) persist(0);
+});
+}
+</script>
+</body>
+</html>

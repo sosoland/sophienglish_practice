@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading with Sophie 디자인 시안</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9ebef;color:#111;font-family:"Malgun Gothic","맑은 고딕",sans-serif}
+.page{max-width:1500px;margin:0 auto;padding:28px 20px 60px}
+.page>h1{font-size:34px;margin:0 0 6px}
+.page>p{margin:0 0 26px;color:#444;font-size:17px}
+.dir{margin:0 0 48px}
+.dir h2{font-size:26px;margin:0 0 4px}
+.dir .desc{margin:0 0 14px;color:#444;font-size:16px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:16px}
+.cap{font-size:14px;color:#555;margin:6px 0 0}
+.fw{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.f{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;display:flex;flex-direction:column;font-size:30px;line-height:1.6}
+.f button{font:inherit;cursor:default}
+
+/* 공통 수업 화면 골격 */
+.top{display:flex;align-items:center;gap:14px;padding:14px 22px}
+.top .ttl{font-size:24px;font-weight:700;margin-right:auto;display:flex;align-items:center;gap:12px}
+.top button{font-size:20px;font-weight:700;min-width:60px;height:60px;padding:0 16px}
+.xp{display:flex;align-items:center;gap:14px;padding:0 22px 12px;font-size:18px;font-weight:700}
+.xp .bar{flex:1;height:18px;position:relative}
+.xp .bar i{position:absolute;left:0;top:0;bottom:0;width:50%}
+.mid{flex:1;display:flex;align-items:center;justify-content:center;padding:20px 60px}
+.bot{display:flex;align-items:center;gap:12px;padding:14px 22px}
+.bot .tabs{flex:1;display:flex;justify-content:center;gap:10px}
+.bot button{font-size:20px;font-weight:700;height:64px;padding:0 20px}
+.card{width:880px;padding:36px 48px;text-align:center;position:relative}
+.card .tag{display:inline-block;font-size:18px;font-weight:800;padding:2px 16px;margin-bottom:8px}
+.card .w{font-size:84px;font-weight:800;line-height:1.15}
+.card .cover{margin-top:22px;height:120px;display:grid;place-items:center;font-size:20px}
+.card .sent{margin-top:18px;font-size:26px}
+.cv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;height:100%;text-align:center}
+.cv .app{font-size:28px;font-weight:700;letter-spacing:.08em}
+.cv h3{font-size:76px;line-height:1.15;margin:0}
+.cv .meta{font-size:24px}
+.cv .go{font-size:38px;font-weight:800;height:96px;padding:0 56px}
+
+/* (가) 어두운 판타지 RPG */
+.fan{background:radial-gradient(ellipse at 50% 40%,#2a2117 0%,#0d0b09 70%);color:#f1e4c3;font-family:"Malgun Gothic",sans-serif}
+.fan .top,.fan .bot{background:linear-gradient(#1c1610,#0f0c08);border-bottom:2px solid #8a6a2e}
+.fan .bot{border-top:2px solid #8a6a2e;border-bottom:0}
+.fan .ttl{font-family:Georgia,"Batang","바탕",serif;color:#e8c46a}
+.fan button{background:linear-gradient(#3a2c18,#1f170d);color:#f1d48a;border:2px solid #b38b3d;border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,230,160,.25)}
+.fan .bot button.on{background:linear-gradient(#e2bb5c,#a8802c);color:#1a1208;border-color:#f3d27a}
+.fan .xp{color:#e8c46a;background:#0f0c08}
+.fan .xp .bar{background:#2b2116;border:2px solid #6d5222;border-radius:3px}
+.fan .xp .bar i{background:linear-gradient(90deg,#9b6b1c,#f3cf6b)}
+.fan .card{background:#f3e7cc;color:#22180c;border:6px double #8a6a2e;border-radius:10px;box-shadow:0 0 0 3px #2a2117,0 0 40px rgba(232,196,106,.25)}
+.fan .card .tag{background:#6b2fa0;color:#fff;border-radius:3px;font-family:Georgia,serif;letter-spacing:.1em}
+.fan .card .w{font-family:Georgia,"Batang",serif;color:#3b2408}
+.fan .card .cover{background:#e3d3ae;border:2px dashed #a8884a;color:#7a6236;border-radius:6px}
+.fan .cv h3{font-family:Georgia,"Batang","바탕",serif;color:#f0cd6e;text-shadow:0 3px 0 #3d2c10,0 0 30px rgba(240,205,110,.35)}
+.fan .cv .app{color:#b9a477}
+.fan .cv .go{background:linear-gradient(#e9c464,#a37a25);color:#1a1208;border:3px solid #f6dc8c;border-radius:8px;box-shadow:0 0 30px rgba(240,205,110,.4)}
+
+/* (나) e스포츠 경기장 */
+.arena{background:linear-gradient(135deg,#071026 0%,#0c1d45 60%,#0a1430 100%);color:#e6f6ff;font-family:"Segoe UI","Malgun Gothic",sans-serif}
+.arena .top,.arena .bot{background:rgba(5,12,30,.85);border-bottom:2px solid #22d3ee}
+.arena .bot{border-top:2px solid #22d3ee;border-bottom:0}
+.arena .ttl{font-style:italic;letter-spacing:.02em}
+.arena button{background:transparent;color:#a5f3fc;border:2px solid #22d3ee;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);padding:0 24px}
+.arena .bot button.on{background:#22d3ee;color:#04111f}
+.arena .xp{color:#a5f3fc;background:rgba(5,12,30,.85)}
+.arena .xp .bar{background:#0e2246;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.arena .xp .bar i{background:linear-gradient(90deg,#22d3ee,#f43f5e)}
+.arena .card{background:#f8fbff;color:#071026;clip-path:polygon(40px 0,100% 0,100% calc(100% - 40px),calc(100% - 40px) 100%,0 100%,0 40px);box-shadow:0 0 0 4px #22d3ee}
+.arena .card .tag{background:#f43f5e;color:#fff;font-style:italic;letter-spacing:.08em}
+.arena .card .w{color:#0b1a3c;font-style:italic}
+.arena .card .cover{background:#e1ecfb;color:#3b5a8a;border-left:8px solid #22d3ee}
+.arena .cv h3{font-style:italic;color:#fff;text-shadow:0 0 24px rgba(34,211,238,.7)}
+.arena .cv .app{color:#22d3ee}
+.arena .cv .go{background:#f43f5e;color:#fff;border:0;clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);padding:0 70px}
+
+/* (다) 픽셀 레트로 */
+.pix{background:#5ec8f2;color:#1b1b2f;font-family:"Malgun Gothic",sans-serif}
+.pix .top,.pix .bot{background:#2b2d5e;color:#fff;border-bottom:6px solid #14152e}
+.pix .bot{border-top:6px solid #14152e;border-bottom:0}
+.pix .ttl{font-family:Consolas,"Courier New",monospace;color:#ffe066}
+.pix button{background:#fff;color:#1b1b2f;border:0;box-shadow:0 0 0 4px #14152e,6px 6px 0 4px #14152e;margin:4px 10px 10px 4px;font-family:Consolas,"Malgun Gothic",monospace}
+.pix .bot button.on{background:#ffe066}
+.pix .xp{background:#2b2d5e;color:#ffe066;font-family:Consolas,monospace}
+.pix .xp .bar{background:#14152e;border:4px solid #fff}
+.pix .xp .bar i{background:repeating-linear-gradient(90deg,#7ee081 0 16px,#5cc85f 16px 20px)}
+.pix .mid{background:linear-gradient(transparent 82%,#5cc85f 82%,#5cc85f 86%,#a0662f 86%)}
+.pix .card{background:#fffbea;border:0;box-shadow:0 0 0 6px #14152e,12px 12px 0 6px rgba(20,21,46,.5)}
+.pix .card .tag{background:#7c3aed;color:#fff;font-family:Consolas,monospace}
+.pix .card .w{font-family:Consolas,"Courier New",monospace}
+.pix .card .cover{background:#ece4c8;color:#6b6450;box-shadow:inset 0 0 0 4px #c9bf9e}
+.pix .cv{background:linear-gradient(transparent 78%,#5cc85f 78%,#5cc85f 83%,#a0662f 83%)}
+.pix .cv h3{font-family:Consolas,"Courier New",monospace;color:#fff;text-shadow:6px 6px 0 #14152e}
+.pix .cv .app{color:#14152e;font-family:Consolas,monospace}
+.pix .cv .go{background:#ffe066;font-family:Consolas,"Malgun Gothic",monospace}
+.sprite{image-rendering:pixelated;position:absolute}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>디자인 시안 3종</h1>
+<p>세 시안 모두 같은 내용이에요. 왼쪽은 표지, 오른쪽은 수업 화면(① 어휘 단계, 단어 카드)입니다. 전자칠판에서 읽기 쉽도록 본문 카드는 세 시안 모두 밝은 바탕에 진한 글씨로 두었어요. 그림과 아이콘은 모두 직접 그린 것이라 인터넷 없이도 보여요.</p>
+<div id="dirs"></div>
+</div>
+
+<script>
+{
+const ART = {
+  fan: '<svg width="88" height="100" viewBox="0 0 88 100"><path d="M44 4 82 16v34c0 24-18 38-38 46C24 88 6 74 6 50V16z" fill="#2a2117" stroke="#e8c46a" stroke-width="4"/><path d="M44 18v62M30 34h28" stroke="#e8c46a" stroke-width="6" stroke-linecap="round"/><circle cx="44" cy="84" r="4" fill="#e8c46a"/></svg>',
+  arena: '<svg width="96" height="96" viewBox="0 0 96 96"><polygon points="48,4 88,26 88,70 48,92 8,70 8,26" fill="none" stroke="#22d3ee" stroke-width="5"/><polygon points="48,18 76,34 76,62 48,78 20,62 20,34" fill="#f43f5e" opacity=".9"/><text x="48" y="60" font-size="34" font-weight="900" font-style="italic" fill="#fff" text-anchor="middle" font-family="Segoe UI,Arial">S</text></svg>',
+  pix: ''
+};
+const SMALL = {
+  fan: '<svg width="34" height="38" viewBox="0 0 88 100"><path d="M44 4 82 16v34c0 24-18 38-38 46C24 88 6 74 6 50V16z" fill="#2a2117" stroke="#e8c46a" stroke-width="6"/><path d="M44 18v62M30 34h28" stroke="#e8c46a" stroke-width="8" stroke-linecap="round"/></svg>',
+  arena: '<svg width="36" height="36" viewBox="0 0 96 96"><polygon points="48,4 88,26 88,70 48,92 8,70 8,26" fill="#f43f5e" stroke="#22d3ee" stroke-width="6"/></svg>',
+  pix: ''
+};
+/* 픽셀 그림: 직접 그린 기사와 슬라임 */
+const PAL = {H:'#9aa3b5',h:'#6b7387',F:'#f2c79b',E:'#14152e',A:'#3b6fd8',a:'#2a4fa3',S:'#e5e7eb',s:'#a16207',L:'#2a2d48',B:'#6b3f1d',G:'#7ee081',g:'#3fa64a',W:'#ffffff'};
+const KNIGHT = ['....HHHH......','...HHHHHH.....','...HhhhhH.....','...HFEFEH.....','...HFFFFH...S.','....AAAA....S.','..AAAAAAAA..S.','..aAAAAAAa.sss','..a.AAAA.a..s.','....AAAA......','....L..L......','...BB..BB.....'];
+const SLIME = ['....GGGG....','..GGGGGGGG..','.GGWEGGWEGG.','.GGEEGGEEGG.','GGGGGGGGGGGG','GGGgGGGGgGGG','.gggggggggg.'];
+const pixSvg = (map, px) => '<svg class="sprite" width="'+map[0].length*px+'" height="'+map.length*px+'" viewBox="0 0 '+map[0].length+' '+map.length+'" shape-rendering="crispEdges">'
+  + map.flatMap((r, y) => [...r].map((c, x) => PAL[c] ? '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+PAL[c]+'"/>' : '')).join('') + '</svg>';
+SMALL.pix = pixSvg(KNIGHT, 3).replace('class="sprite"', '');
+
+const DIRS = [
+  {k:'fan', name:'(가) 어두운 판타지 RPG', desc:'검정·금색, 방패 문장, 양피지 카드. 무게감 있고 "던전을 공략한다"는 느낌.',
+    app:'READING WITH SOPHIE', go:'⚔ 퀘스트 시작', quests:['정찰','아이템 수집','던전 공략','보스전'], tag:'RARE 아이템', xp:'QUEST 2 / 4 · EXP'},
+  {k:'arena', name:'(나) e스포츠 경기장', desc:'남색·청록 네온·빨강 포인트, 육각형 엠블럼, 비스듬한 버튼. 빠르고 경쟁하는 느낌.',
+    app:'READING WITH SOPHIE · RANKED', go:'MATCH START ▶', quests:['작전 회의','파밍','교전','결승전'], tag:'KEY WORD', xp:'ROUND 2 / 4'},
+  {k:'pix', name:'(다) 픽셀 레트로 게임', desc:'하늘색·풀밭, 8비트 도트 기사와 슬라임, 각진 그림자 버튼. 가볍고 친근한 느낌.',
+    app:'READING WITH SOPHIE', go:'▶ PRESS START', quests:['STAGE 0','STAGE 1','STAGE 2','BOSS'], tag:'NEW ITEM!', xp:'LV.2  EXP'}
+];
+
+const cover = d => '<div class="f '+d.k+'"><div class="cv">'
+  + (d.k === 'pix' ? '' : ART[d.k])
+  + '<div class="app">'+d.app+'</div><h3>Test Anxiety</h3>'
+  + '<div class="meta">공통영어 샘플 지문 · 어휘 8개 · 8문장</div>'
+  + '<button class="go">'+d.go+'</button></div>'
+  + (d.k === 'pix' ? pixSvg(KNIGHT, 14).replace('class="sprite"', 'class="sprite" style="left:190px;bottom:150px"') + pixSvg(SLIME, 14).replace('class="sprite"', 'class="sprite" style="right:200px;bottom:150px"') : '')
+  + '</div>';
+
+const lesson = d => '<div class="f '+d.k+'">'
+  + '<div class="top"><span class="ttl">'+SMALL[d.k]+'샘플 지문: Test Anxiety</span><button>A−</button><button>A+</button><button>모두 펼치기</button><button>전체 화면</button><button>처음으로</button></div>'
+  + '<div class="xp"><span>'+d.xp+'</span><span class="bar"><i></i></span><span>50%</span></div>'
+  + '<div class="mid" style="position:relative">'
+  + '<div class="card"><span class="tag">'+d.tag+'</span><div class="w">overwhelm</div>'
+  + '<div class="cover">터치해서 뜻 보기</div>'
+  + '<div class="sent">Students who are <u>overwhelmed</u> by anxiety often forget …</div></div>'
+  + (d.k === 'pix' ? pixSvg(SLIME, 10).replace('class="sprite"', 'class="sprite" style="right:70px;bottom:60px"') : '')
+  + '</div>'
+  + '<div class="bot"><button>◀ 이전</button><div class="tabs">'
+  + d.quests.map((q, i) => '<button class="'+(i === 1 ? 'on' : '')+'">'+['⓪','①','②','③'][i]+' '+q+'</button>').join('')
+  + '</div><button>다음 ▶</button></div></div>';
+
+document.getElementById('dirs').innerHTML = DIRS.map(d => '<section class="dir"><h2>'+d.name+'</h2><p class="desc">'+d.desc+'</p><div class="pair">'
+  + '<div><div class="fw">'+cover(d)+'</div><p class="cap">표지</p></div>'
+  + '<div><div class="fw">'+lesson(d)+'</div><p class="cap">수업 화면 · ① 어휘 단계 (단계 탭 이름: '+d.quests.join(' → ')+')</p></div>'
+  + '</div></section>').join('');
+
+const fit = () => document.querySelectorAll('.fw').forEach(w => { w.firstChild.style.transform = 'scale(' + (w.clientWidth / 1600) + ')'; });
+const ro = new ResizeObserver(fit);
+document.querySelectorAll('.fw').forEach(w => ro.observe(w));
+fit();
+}
+</script>
+</body>
+</html>
