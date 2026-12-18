@@ -2,7 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "redirects": [
-    { "source": "/", "destination": "/player/lesson-player.html", "permanent": false },
     { "source": "/play", "destination": "/player/lesson-player.html", "permanent": false }
   ],
   "headers": [
