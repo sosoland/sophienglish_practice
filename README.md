@@ -6,6 +6,15 @@
 
 **샘플 지문 수업 화면 바로 열기:** https://sosoland.github.io/sophienglish_practice/ (깃허브 Pages, main 브랜치 루트. 첫 화면 `index.html`이 `player/lesson-player.html`로 이동한다.)
 
+## 버셀(Vercel) 배포
+
+빌드 없이 파일을 그대로 올리는 정적 사이트다. 설정은 [vercel.json](vercel.json)에 있다 (`/`와 `/play` → 수업 플레이어로 이동, HTML은 캐시하지 않아 고친 내용이 바로 보임).
+
+1. https://vercel.com 에서 **Continue with GitHub**로 로그인.
+2. **Add New… → Project** → `sosoland/sophienglish_practice` 옆 **Import** (목록에 없으면 *Adjust GitHub App Permissions*에서 이 저장소 허용).
+3. Framework Preset은 **Other**, Build Command·Output Directory는 비워 둔 채 **Deploy**.
+4. 이후 main에 푸시할 때마다 자동으로 다시 배포된다.
+
 ## 폴더
 
 | 경로 | 내용 |
